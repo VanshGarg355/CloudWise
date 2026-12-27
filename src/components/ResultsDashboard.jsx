@@ -199,7 +199,7 @@ export default function ResultsDashboard({ result }) {
                   <stop offset="95%" stopColor="#6366f1" stopOpacity={0.02} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
+              <CartesianGrid strokeDasharray="3 3" stroke="white" />
               <XAxis
                 dataKey="hour"
                 tickFormatter={(h) => `${String(h).padStart(2, '0')}h`}
