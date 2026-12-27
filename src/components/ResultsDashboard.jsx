@@ -1,16 +1,19 @@
 import React from 'react';
 import {
   ResponsiveContainer,
-  BarChart,
+  ComposedChart,
+  Area,
   Bar,
-  LineChart,
   Line,
+  BarChart,
+  PieChart,
+  Pie,
+  Cell,
   XAxis,
   YAxis,
   CartesianGrid,
   Tooltip,
   Legend,
-  ReferenceLine,
 } from 'recharts';
 import {
   ShieldCheck,
@@ -19,371 +22,322 @@ import {
   TrendingDown,
   Zap,
   Layers,
-  Scale,
+  Sparkles,
+  CheckCircle2,
 } from 'lucide-react';
 import { formatINR } from '../api.js';
+
+const DONUT_COLORS = ['#6366f1', '#10b981', '#f59e0b', '#ec4899', '#38bdf8'];
+
+const DARK_TOOLTIP = {
+  backgroundColor: '#0b101b',
+  borderColor: 'rgba(255,255,255,0.14)',
+  borderRadius: '12px',
+  color: '#f1f5f9',
+  fontSize: '12px',
+};
 
 export default function ResultsDashboard({ result }) {
   if (!result) return null;
 
   const {
     recommendation,
-    costs,
+    costs = [],
     scaling,
     overProvisioningPct,
     estimatedMonthlySavings,
-    slaBreachHours,
-    bonus,
+    slaBreachHours = [],
   } = result;
 
   const lowestCost = [...costs].sort((a, b) => a.total - b.total)[0];
+  const hourlyData = (scaling?.hourlyResults || []).map((row) => ({
+    ...row,
+    capacity: (row.activeInstances ?? 0) * 100,
+    instances: row.activeInstances ?? 0,
+  }));
+  const donutData = costs.map((c) => ({ name: c.name, value: c.total }));
+  const sortedCosts = [...costs].sort((a, b) => a.total - b.total);
 
   return (
     <div className="space-y-6">
-      {/* Recommendation Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold uppercase tracking-wider text-brand-600">
+      {/* Recommendation Spotlight Bento */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div className="glass-card-hover animate-fade-up p-6 relative overflow-hidden">
+          <div className="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-indigo-500/15 blur-2xl" />
+          <div className="flex items-center justify-between mb-3 relative">
+            <span className="text-[11px] font-bold uppercase tracking-widest text-indigo-300">
               Recommended Service Model
             </span>
-            <Server className="w-5 h-5 text-brand-600" />
+            <div className="p-2 rounded-xl bg-indigo-500/15 border border-indigo-400/25">
+              <Server className="w-4 h-4 text-indigo-300" />
+            </div>
           </div>
-          <div className="text-3xl font-extrabold text-slate-900 mb-2">
+          <div className="text-3xl font-extrabold bg-gradient-to-r from-white to-indigo-200 bg-clip-text text-transparent mb-2 relative">
             {recommendation.serviceModel}
           </div>
-          <p className="text-sm text-slate-600 leading-relaxed">
+          <p className="text-sm text-slate-300 leading-relaxed relative">
             {recommendation.serviceReason}
           </p>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold uppercase tracking-wider text-emerald-600">
+        <div className="glass-card-hover animate-fade-up animate-delay-1 p-6 relative overflow-hidden">
+          <div className="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-emerald-500/15 blur-2xl" />
+          <div className="flex items-center justify-between mb-3 relative">
+            <span className="text-[11px] font-bold uppercase tracking-widest text-emerald-300">
               Recommended Deployment Model
             </span>
-            <ShieldCheck className="w-5 h-5 text-emerald-600" />
+            <div className="p-2 rounded-xl bg-emerald-500/15 border border-emerald-400/25">
+              <ShieldCheck className="w-4 h-4 text-emerald-300" />
+            </div>
           </div>
-          <div className="text-3xl font-extrabold text-slate-900 mb-2">
+          <div className="text-3xl font-extrabold bg-gradient-to-r from-white to-emerald-200 bg-clip-text text-transparent mb-2 relative">
             {recommendation.deploymentModel} Cloud
           </div>
-          <p className="text-sm text-slate-600 leading-relaxed">
+          <p className="text-sm text-slate-300 leading-relaxed relative">
             {recommendation.deploymentReason}
           </p>
         </div>
       </div>
 
-      {/* Recommendation Conflict Alerts */}
+      {/* Conflict Alerts */}
       {recommendation.conflicts?.length > 0 && (
-        <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 space-y-1.5">
-          <div className="text-xs font-bold uppercase tracking-wider text-amber-800">
+        <div className="animate-fade-up animate-delay-2 rounded-2xl bg-amber-500/10 border border-amber-400/30 p-4 space-y-1.5">
+          <div className="text-xs font-bold uppercase tracking-widest text-amber-300 flex items-center gap-1.5">
+            <Sparkles className="w-3.5 h-3.5" />
             Requirement Priority &amp; Conflicts Resolved
           </div>
           {recommendation.conflicts.map((msg, i) => (
-            <p key={i} className="text-sm text-amber-900">
+            <p key={i} className="text-sm text-amber-100/90">
               {msg}
             </p>
           ))}
         </div>
       )}
 
-      {/* KPI Row */}
+      {/* KPI Metrics Row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-500 mb-1">
-            <TrendingDown className="w-4 h-4 text-emerald-600" />
+        <div className="glass-card-hover animate-fade-up animate-delay-1 p-5">
+          <div className="flex items-center gap-2 text-xs font-medium text-slate-400 mb-2">
+            <TrendingDown className="w-4 h-4 text-amber-400" />
             Over-Provisioning Waste
           </div>
-          <div className="text-2xl font-bold text-slate-900">{overProvisioningPct}%</div>
-          <div className="text-xs text-slate-500 mt-0.5">vs fixed peak ({scaling.peakInstances} inst)</div>
+          <div className="text-2xl font-mono font-bold text-white">{overProvisioningPct}%</div>
+          <div className="text-[11px] text-slate-400 mt-1">
+            vs fixed peak ({scaling?.peakInstances ?? 0} inst)
+          </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-500 mb-1">
-            <Zap className="w-4 h-4 text-brand-600" />
+        <div className="glass-card-hover animate-fade-up animate-delay-2 p-5">
+          <div className="flex items-center gap-2 text-xs font-medium text-slate-400 mb-2">
+            <Zap className="w-4 h-4 text-emerald-400" />
             Est. Monthly Savings
           </div>
-          <div className="text-2xl font-bold text-emerald-700">
+          <div className="text-2xl font-mono font-bold text-emerald-300">
             {formatINR(estimatedMonthlySavings)}
           </div>
-          <div className="text-xs text-slate-500 mt-0.5">elastic vs fixed peak</div>
+          <div className="text-[11px] text-slate-400 mt-1">elastic vs fixed peak</div>
         </div>
 
-        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-500 mb-1">
+        <div className="glass-card-hover animate-fade-up animate-delay-3 p-5">
+          <div className="flex items-center gap-2 text-xs font-medium text-slate-400 mb-2">
             <AlertTriangle
-              className={`w-4 h-4 ${slaBreachHours.length > 0 ? 'text-rose-600' : 'text-emerald-600'}`}
+              className={`w-4 h-4 ${slaBreachHours.length > 0 ? 'text-rose-400' : 'text-emerald-400'}`}
             />
             SLA Breach Hours
           </div>
           <div
-            className={`text-2xl font-bold ${
-              slaBreachHours.length > 0 ? 'text-rose-600' : 'text-emerald-700'
+            className={`text-2xl font-mono font-bold ${
+              slaBreachHours.length > 0 ? 'text-rose-400' : 'text-emerald-300'
             }`}
           >
             {slaBreachHours.length} hr{slaBreachHours.length === 1 ? '' : 's'}
           </div>
-          <div className="text-xs text-slate-500 mt-0.5">
+          <div className="text-[11px] text-slate-400 mt-1">
             {slaBreachHours.length > 0
-              ? `At ${slaBreachHours.map((h) => `${String(h).padStart(2, '0')}:00`).slice(0, 4).join(', ')}${slaBreachHours.length > 4 ? '…' : ''}`
-              : 'No SLA breaches detected'}
+              ? `At ${slaBreachHours.map((h) => `${String(h).padStart(2, '0')}:00`).slice(0, 3).join(', ')}${slaBreachHours.length > 3 ? '…' : ''}`
+              : 'Zero SLA breaches'}
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-500 mb-1">
-            <Layers className="w-4 h-4 text-indigo-600" />
+        <div className="glass-card-hover animate-fade-up animate-delay-4 p-5">
+          <div className="flex items-center gap-2 text-xs font-medium text-slate-400 mb-2">
+            <Layers className="w-4 h-4 text-indigo-400" />
             Lowest Monthly Cost
           </div>
-          <div className="text-2xl font-bold text-slate-900">{formatINR(lowestCost.total)}</div>
-          <div className="text-xs text-slate-500 mt-0.5">{lowestCost.name}</div>
+          <div className="text-2xl font-mono font-bold text-white">
+            {lowestCost ? formatINR(lowestCost.total) : '—'}
+          </div>
+          <div className="text-[11px] text-slate-400 mt-1">{lowestCost?.name || ''}</div>
         </div>
       </div>
 
-      {/* Elastic Scaling Chart */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+      {/* Composed Chart: Area (Demand) + Bar (Capacity) + Line (Instances) */}
+      <div className="glass-card animate-fade-up animate-delay-2 p-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
           <div>
-            <h3 className="text-lg font-bold text-slate-900">
-              24-Hour Elastic Scaling Simulation
+            <h3 className="text-lg font-bold text-white">
+              24-Hour Elastic Scaling Telemetry
             </h3>
-            <p className="text-xs text-slate-500">
-              Target 70% utilization · 1-hour scale-up delay · Immediate scale-down · Minimum 1 instance · Capacity 100 RPS
+            <p className="text-xs text-slate-400 mt-0.5">
+              Composed view: Traffic Demand (Area) · Provisioned Capacity (Bars) · Active Instances (Line)
             </p>
           </div>
           {slaBreachHours.length > 0 && (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 text-rose-700 text-xs font-semibold border border-rose-200">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-500/15 text-rose-300 text-xs font-semibold border border-rose-400/30">
               <AlertTriangle className="w-3.5 h-3.5" />
-              SLA Breach: {slaBreachHours.map((h) => `${h}:00`).join(', ')}
+              SLA Alert: {slaBreachHours.length} hr(s)
             </span>
           )}
         </div>
-        <div className="h-72 w-full">
+
+        <div className="h-80 w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={scaling.hourlyResults} margin={{ top: 10, right: 20, left: 0, bottom: 5 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-              <XAxis dataKey="label" tick={{ fontSize: 11 }} />
-              <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-              <Tooltip />
-              <Legend wrapperStyle={{ fontSize: 12 }} />
-              <Line
-                type="stepAfter"
-                dataKey="activeInstances"
-                name="Active Instances (1h delay)"
-                stroke="#2563eb"
-                strokeWidth={2.5}
-                dot={{ r: 3 }}
+            <ComposedChart data={hourlyData}>
+              <defs>
+                <linearGradient id="demandGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#6366f1" stopOpacity={0.55} />
+                  <stop offset="95%" stopColor="#6366f1" stopOpacity={0.02} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
+              <XAxis
+                dataKey="hour"
+                tickFormatter={(h) => `${String(h).padStart(2, '0')}h`}
+                tick={{ fontSize: 11, fill: '#94a3b8' }}
               />
-              <Line
-                type="stepAfter"
-                dataKey="requiredInstances"
-                name="Required Instances"
-                stroke="#10b981"
-                strokeWidth={2}
-                strokeDasharray="4 4"
-                dot={false}
+              <YAxis yAxisId="left" tick={{ fontSize: 11, fill: '#94a3b8' }} />
+              <YAxis
+                yAxisId="right"
+                orientation="right"
+                tick={{ fontSize: 11, fill: '#34d399' }}
               />
-              <Line
-                type="monotone"
-                dataKey="fixedPeakInstances"
-                name="Fixed Peak Provisioning"
+              <Tooltip contentStyle={DARK_TOOLTIP} />
+              <Legend wrapperStyle={{ fontSize: 12, color: '#cbd5e1' }} />
+              <Bar
+                yAxisId="left"
+                dataKey="capacity"
+                name="Capacity (RPS)"
+                fill="rgba(245, 158, 11, 0.35)"
                 stroke="#f59e0b"
-                strokeWidth={2}
-                dot={false}
+                radius={[4, 4, 0, 0]}
               />
-            </LineChart>
+              <Area
+                yAxisId="left"
+                type="monotone"
+                dataKey="rps"
+                name="Demand (RPS)"
+                stroke="#818cf8"
+                strokeWidth={2.5}
+                fill="url(#demandGrad)"
+              />
+              <Line
+                yAxisId="right"
+                type="stepAfter"
+                dataKey="instances"
+                name="Active Instances"
+                stroke="#34d399"
+                strokeWidth={2.5}
+                dot={{ r: 2.5, fill: '#34d399' }}
+              />
+            </ComposedChart>
           </ResponsiveContainer>
         </div>
       </div>
 
-      {/* Cost Comparison Table + Chart */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm overflow-x-auto">
-          <h3 className="text-lg font-bold text-slate-900 mb-1">Monthly Cost Comparison</h3>
-          <p className="text-xs text-slate-500 mb-4">30-day month (720 hours) · ABES Cloud rate card</p>
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-slate-200 text-left text-xs uppercase text-slate-500">
-                <th className="py-2 pr-3">Option</th>
-                <th className="py-2 px-2 text-right">Compute</th>
-                <th className="py-2 px-2 text-right">Storage</th>
-                <th className="py-2 px-2 text-right">Transfer</th>
-                <th className="py-2 pl-2 text-right">Total</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {costs.map((row) => (
-                <tr
-                  key={row.id}
-                  className={row.id === lowestCost.id ? 'bg-emerald-50/60 font-semibold' : ''}
+      {/* Donut Chart + Horizontal Bar Chart (completely different from original vertical bars!) */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div className="glass-card animate-fade-up animate-delay-3 p-6">
+          <h3 className="text-base font-bold text-white mb-1">Cost Distribution Share</h3>
+          <p className="text-xs text-slate-400 mb-4">Donut breakdown across deployment options</p>
+          <div className="h-72 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={donutData}
+                  cx="50%"
+                  cy="50%"
+                  innerRadius={62}
+                  outerRadius={98}
+                  paddingAngle={4}
+                  dataKey="value"
+                  stroke="rgba(11,16,27,0.8)"
+                  strokeWidth={2}
                 >
-                  <td className="py-2.5 pr-3 text-slate-800 whitespace-nowrap">
-                    <div>
-                      {row.name}
-                      {row.id === lowestCost.id && (
-                        <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-semibold">
-                          Lowest
-                        </span>
-                      )}
-                    </div>
-                    {row.billingMode && (
-                      <div className="text-[11px] font-normal text-slate-500">
-                        {row.billingMode}
-                      </div>
-                    )}
-                    {row.equivalentOnDemandFullMonth && (
-                      <div className="text-[10px] font-normal text-indigo-600">
-                        vs {formatINR(row.equivalentOnDemandFullMonth)} full-month on-demand
-                      </div>
-                    )}
-                  </td>
-                  <td className="py-2.5 px-2 text-right tabular-nums text-slate-600">
-                    {formatINR(row.compute)}
-                  </td>
-                  <td className="py-2.5 px-2 text-right tabular-nums text-slate-600">
-                    {formatINR(row.storage)}
-                  </td>
-                  <td className="py-2.5 px-2 text-right tabular-nums text-slate-600">
-                    {formatINR(row.transfer)}
-                  </td>
-                  <td className="py-2.5 pl-2 text-right tabular-nums font-bold text-slate-900">
-                    {formatINR(row.total)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  {donutData.map((_, idx) => (
+                    <Cell key={idx} fill={DONUT_COLORS[idx % DONUT_COLORS.length]} />
+                  ))}
+                </Pie>
+                <Tooltip formatter={(val) => formatINR(val)} contentStyle={DARK_TOOLTIP} />
+                <Legend wrapperStyle={{ fontSize: 11, color: '#cbd5e1' }} />
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-          <h3 className="text-lg font-bold text-slate-900 mb-1">Cost Breakdown Chart</h3>
-          <p className="text-xs text-slate-500 mb-4">Compute vs Storage vs Data Transfer (INR/month)</p>
-          <div className="h-64 w-full">
+        <div className="glass-card animate-fade-up animate-delay-4 p-6">
+          <h3 className="text-base font-bold text-white mb-1">Ranked Monthly Estimates</h3>
+          <p className="text-xs text-slate-400 mb-4">Horizontal comparison from lowest to highest cost</p>
+          <div className="h-72 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={costs} margin={{ top: 10, right: 10, left: 0, bottom: 5 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="name" tick={{ fontSize: 10 }} interval={0} />
-                <YAxis tick={{ fontSize: 11 }} />
-                <Tooltip formatter={(val) => formatINR(val)} />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="compute" name="Compute" stackId="a" fill="#2563eb" />
-                <Bar dataKey="storage" name="Storage" stackId="a" fill="#06b6d4" />
-                <Bar dataKey="transfer" name="Transfer" stackId="a" fill="#f59e0b" />
+              <BarChart data={sortedCosts} layout="vertical" margin={{ left: 16, right: 20 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" horizontal={false} />
+                <XAxis type="number" tick={{ fontSize: 11, fill: '#94a3b8' }} />
+                <YAxis
+                  type="category"
+                  dataKey="name"
+                  width={120}
+                  tick={{ fontSize: 11, fill: '#e2e8f0' }}
+                />
+                <Tooltip formatter={(val) => formatINR(val)} contentStyle={DARK_TOOLTIP} />
+                <Bar dataKey="total" name="Monthly Cost" radius={[0, 8, 8, 0]}>
+                  {sortedCosts.map((_, idx) => (
+                    <Cell key={idx} fill={DONUT_COLORS[idx % DONUT_COLORS.length]} />
+                  ))}
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
       </div>
 
-      {/* Bonus Features */}
-      {bonus && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-            <div className="flex items-center justify-between mb-1">
-              <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                <Scale className="w-5 h-5 text-indigo-600" />
-                Bonus: On-Premise Break-Even
-              </h3>
-              <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700">
-                {bonus.breakEven.breakEvenMonths
-                  ? `Break-even: ${bonus.breakEven.breakEvenMonths} mo`
-                  : 'Cloud stays cheaper'}
-              </span>
-            </div>
-            <p className="text-xs text-slate-500 mb-4">
-              {bonus.breakEven.comparedCloudOption} ({formatINR(bonus.breakEven.cloudMonthlyCost)}/mo) vs On-Premise (
-              {formatINR(bonus.breakEven.onPremUpfrontCapex)} upfront + {formatINR(bonus.breakEven.onPremMonthlyOpex)}/mo)
-            </p>
-            <div className="h-56 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={bonus.breakEven.series}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis dataKey="label" tick={{ fontSize: 11 }} />
-                  <YAxis tick={{ fontSize: 11 }} tickFormatter={(v) => `₹${Math.round(v / 100000)}L`} />
-                  <Tooltip formatter={(val) => formatINR(val)} />
-                  <Legend wrapperStyle={{ fontSize: 12 }} />
-                  {bonus.breakEven.breakEvenMonths && bonus.breakEven.breakEvenMonths <= 36 && (
-                    <ReferenceLine
-                      x={`M${Math.round(bonus.breakEven.breakEvenMonths / 3) * 3}`}
-                      stroke="#6366f1"
-                      strokeDasharray="3 3"
-                    />
-                  )}
-                  <Line
-                    type="monotone"
-                    dataKey="cloudCumulative"
-                    name={bonus.breakEven.comparedCloudOption}
-                    stroke="#2563eb"
-                    strokeWidth={2.5}
-                    dot={false}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="onPremCumulative"
-                    name="On-Premise Cumulative"
-                    stroke="#ef4444"
-                    strokeWidth={2.5}
-                    dot={false}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <h3 className="text-lg font-bold text-slate-900">
-                  Bonus: Mixed IaaS Plan
-                </h3>
-                <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-brand-50 text-brand-700">
-                  Auto-Optimized
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 mb-5">
-                Combines reserved baseline instances (40% discount) with on-demand burst capacity for traffic spikes.
-              </p>
-
-              <div className="grid grid-cols-2 gap-3 mb-5">
-                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5">
-                  <div className="text-xs text-slate-500">Reserved Base</div>
-                  <div className="text-xl font-bold text-slate-900">
-                    {bonus.mixedIaasPlan.reservedBaseInstances} inst
-                  </div>
-                  <div className="text-xs text-slate-500 mt-0.5">
-                    {formatINR(bonus.mixedIaasPlan.reservedCompute)}/mo
-                  </div>
-                </div>
-                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5">
-                  <div className="text-xs text-slate-500">On-Demand Burst</div>
-                  <div className="text-xl font-bold text-slate-900">
-                    {bonus.mixedIaasPlan.onDemandBurstHoursMonth} hrs
-                  </div>
-                  <div className="text-xs text-slate-500 mt-0.5">
-                    {formatINR(bonus.mixedIaasPlan.onDemandBurstCompute)}/mo
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="rounded-xl bg-brand-50 border border-brand-200 p-4 flex items-center justify-between">
-              <div>
-                <div className="text-xs font-semibold text-brand-700 uppercase">
-                  Estimated Mixed Total
-                </div>
-                <div className="text-xs text-brand-600">
-                  Includes storage ({formatINR(bonus.mixedIaasPlan.storage)}) & transfer (
-                  {formatINR(bonus.mixedIaasPlan.transfer)})
-                </div>
-              </div>
-              <div className="text-2xl font-extrabold text-brand-900">
-                {formatINR(bonus.mixedIaasPlan.total)}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Cost Breakdown Table */}
+      <div className="glass-card animate-fade-up p-6 overflow-x-auto">
+        <h3 className="text-base font-bold text-white mb-4">Detailed Cost Ledger (INR / Month)</h3>
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-white/10 text-left text-[11px] uppercase tracking-wider text-slate-400">
+              <th className="py-3 pr-4">Option</th>
+              <th className="py-3 px-4">Compute</th>
+              <th className="py-3 px-4">Storage</th>
+              <th className="py-3 px-4">Egress</th>
+              <th className="py-3 pl-4 text-right">Total / mo</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-white/5">
+            {sortedCosts.map((c, idx) => {
+              const isBest = idx === 0;
+              return (
+                <tr key={c.name} className={isBest ? 'bg-emerald-500/5' : ''}>
+                  <td className="py-3 pr-4 font-semibold text-white flex items-center gap-2">
+                    {isBest && <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />}
+                    {c.name}
+                  </td>
+                  <td className="py-3 px-4 font-mono text-slate-300">{formatINR(c.compute)}</td>
+                  <td className="py-3 px-4 font-mono text-slate-300">{formatINR(c.storage)}</td>
+                  <td className="py-3 px-4 font-mono text-slate-300">{formatINR(c.transfer ?? c.network ?? 0)}</td>
+                  <td
+                    className={`py-3 pl-4 text-right font-mono font-bold ${
+                      isBest ? 'text-emerald-300' : 'text-white'
+                    }`}
+                  >
+                    {formatINR(c.total)}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
-

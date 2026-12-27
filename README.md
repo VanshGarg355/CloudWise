@@ -386,4 +386,3 @@ I declare that **CloudWise** is an individual student project developed for the 
 ## 20. AI Tools Used
 
 - **Antigravity** and **ChatGPT** were used as development assistance tools for code structuring, verification, debugging, and documentation review.
-"# CloudWise" 
